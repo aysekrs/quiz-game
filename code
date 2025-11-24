@@ -1,0 +1,83 @@
+import sqlite3
+import random
+
+# Renk kodları
+GREEN = '\033[92m'
+RED = '\033[91m'
+RESET = '\033[0m'
+
+# Veritabanına bağlan
+conn = sqlite3.connect("quiz.db")
+cursor = conn.cursor()
+
+# ------------------ Kullanıcı Bilgisi ------------------
+username = input("Adınızı girin: ")
+cursor.execute("INSERT INTO Users (name) VALUES (?)", (username,))
+user_id = cursor.lastrowid
+conn.commit()
+
+# ------------------ Kullanıcıdan soru ekleme ------------------
+add_question = input("Yeni soru eklemek ister misiniz? (e/h): ").lower()
+while add_question == 'e':
+    q_text = input("Soru metni: ")
+    opt1 = input("Şık 1: ")
+    opt2 = input("Şık 2: ")
+    opt3 = input("Şık 3: ")
+    opt4 = input("Şık 4: ")
+    while True:
+        try:
+            correct = int(input("Doğru şık numarası (1-4): "))
+            if 1 <= correct <= 4:
+                break
+            else:
+                print("Lütfen 1-4 arasında bir sayı girin.")
+        except ValueError:
+            print("Lütfen geçerli bir sayı girin.")
+    cursor.execute("INSERT INTO Questions (question, option1, option2, option3, option4, answer) VALUES (?, ?, ?, ?, ?, ?)",
+                   (q_text, opt1, opt2, opt3, opt4, correct))
+    conn.commit()
+    add_question = input("Başka soru eklemek ister misiniz? (e/h): ").lower()
+
+# ------------------ Quiz Başlat ------------------
+cursor.execute("SELECT * FROM Questions")
+questions = cursor.fetchall()
+score = 0
+
+print("\nQuiz başlıyor! Her soruda 'q' girerek çıkabilirsiniz.\n")
+
+for q in random.sample(questions, len(questions)):
+    print(f"Soru: {q[1]}")
+    print(f"1. {q[2]}")
+    print(f"2. {q[3]}")
+    print(f"3. {q[4]}")
+    print(f"4. {q[5]}")
+    
+    while True:
+        answer = input("Cevabınız (1-4) veya çıkmak için 'q': ").lower()
+        if answer == 'q':
+            print(f"\nQuizden çıkılıyor. Güncel skorunuz: {score}/{len(questions)}")
+            conn.close()
+            exit()
+        try:
+            answer = int(answer)
+            if 1 <= answer <= 4:
+                break
+            else:
+                print("Lütfen 1-4 arasında bir sayı girin.")
+        except ValueError:
+            print("Lütfen geçerli bir sayı girin veya 'q' ile çıkın.")
+    
+    if answer == q[6]:
+        print(GREEN + "Doğru!" + RESET)
+        correct = 1
+        score += 1
+    else:
+        print(RED + f"Yanlış! Doğru cevap: {q[6]}" + RESET)
+        correct = 0
+    
+    cursor.execute("INSERT INTO UserAnswers (user_id, question_id, selected_option, correct) VALUES (?, ?, ?, ?)",
+                   (user_id, q[0], answer, correct))
+    conn.commit()
+
+print(f"\nQuiz bitti! Toplam puanınız: {score}/{len(questions)}")
+conn.close()
